@@ -60,3 +60,16 @@ Any one match is enough:
 - `networks`: addresses or networks in CIDR form.
 
 Set `retired: true` for a service you stopped using, to be told if anything still sends through it.
+
+## Security
+
+- **Reports can be faked.** The address that receives them is public in your DNS, and nothing in a
+  report proves who wrote it. Before changing DNS because of one, check that the email came from the
+  provider it names, or that other providers report the same thing.
+- **"Probably someone faking your address" is a guess.** It can also be a service of yours that was
+  never set up. Check any source you recognize.
+- Report files are treated as hostile: their size is limited, and characters that could control
+  your terminal are removed. The tool never changes DNS, and never writes or deletes files.
+- Looking up host names sends the addresses in the report to your DNS resolver, and the owner of an
+  address may see the query. `--offline` prevents that. The `version` command asks GitHub whether
+  there is a newer release.
