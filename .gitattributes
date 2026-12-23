@@ -1,0 +1,9 @@
+* text=auto
+
+*.md                text
+*.gitattributes     text
+
+# Go always writes these with LF. Checked out as CRLF on Windows, "go mod tidy"
+# rewrites them during a release, which marks the build as dirty.
+go.mod              text eol=lf
+go.sum              text eol=lf
