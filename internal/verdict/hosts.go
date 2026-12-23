@@ -29,6 +29,7 @@ import (
 
 const (
 	lookupTimeout = 3 * time.Second
+	totalTimeout  = 15 * time.Second
 	lookupWorkers = 16
 )
 
@@ -43,6 +44,9 @@ func LookupHosts(reports []report.Feedback) map[string]string {
 	var mutex sync.Mutex
 	var group sync.WaitGroup
 
+	ctx, cancel := context.WithTimeout(context.Background(), totalTimeout)
+	defer cancel()
+
 	for _, feedback := range reports {
 		for _, record := range feedback.Records {
 			ip := record.SourceIP
@@ -56,7 +60,7 @@ func LookupHosts(reports []report.Feedback) map[string]string {
 				slots <- struct{}{}
 				defer func() { <-slots }()
 
-				if host := lookupHost(ip); host != "" {
+				if host := lookupHost(ctx, ip); host != "" {
 					mutex.Lock()
 					hosts[ip] = host
 					mutex.Unlock()
@@ -73,13 +77,19 @@ func LookupHosts(reports []report.Feedback) map[string]string {
 // lookupHost returns a reverse DNS name only if it resolves back to the
 // same address. The owner of an address can point its reverse record at
 // any name, including one belonging to a sender you trust.
-func lookupHost(ip string) string {
+func lookupHost(ctx context.Context, ip string) string {
 	source, err := netip.ParseAddr(ip)
 	if err != nil {
 		return ""
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
+	// Windows does not stop a lookup that has started, so do not start one
+	// when the time is up.
+	if ctx.Err() != nil {
+		return ""
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	defer cancel()
 
 	names, err := net.DefaultResolver.LookupAddr(ctx, ip)
