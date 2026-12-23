@@ -17,30 +17,36 @@ limitations under the License.
 package report
 
 import (
-	"bytes"
 	"encoding/xml"
-	"unicode"
+	"errors"
 )
 
-// cleaner trims every value and replaces control characters in it. The
-// values end up in a terminal, where a crafted report could otherwise
-// send escape sequences or fake extra lines of output.
+// cleaner makes every value in a report safe to print, and stops at
+// maxElements.
 type cleaner struct {
-	source xml.TokenReader
+	source   xml.TokenReader
+	elements int
 }
 
+// maxElements allows roughly 25,000 sending addresses in one report.
+// Without it, a file of nothing but empty records takes up many times its
+// own size in memory.
+const maxElements = 500_000
+
 // Token implements [xml.TokenReader].
-func (c cleaner) Token() (xml.Token, error) {
+func (c *cleaner) Token() (xml.Token, error) {
 	token, err := c.source.Token()
 
-	if text, ok := token.(xml.CharData); ok {
-		token = xml.CharData(bytes.TrimSpace(bytes.Map(func(r rune) rune {
-			if unicode.IsControl(r) {
-				return ' '
-			}
+	switch value := token.(type) {
+	case xml.StartElement:
+		c.elements++
 
-			return r
-		}, text)))
+		if c.elements > maxElements {
+			return nil, errors.New("too many elements")
+		}
+	case xml.CharData:
+		token = xml.CharData(Printable(string(value)))
+	default:
 	}
 
 	return token, err

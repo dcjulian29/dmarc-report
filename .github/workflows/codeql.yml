@@ -1,0 +1,48 @@
+---
+name: CodeQL Analysis
+
+'on':
+  push:
+    branches: [ "main" ]
+    paths:
+      - "go.sum"
+      - "go.mod"
+      - "**.go"
+
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on:  ubuntu-latest
+    permissions:
+      security-events: write
+      packages: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - language: actions
+          build-mode: none
+        - language: go
+          build-mode: autobuild
+    steps:
+      - uses: actions/checkout@v6
+
+      - run: git fetch --force --tags
+
+      - uses: actions/setup-go@v7
+        with:
+          cache-dependency-path: ${{ github.workspace }}/go.sum
+          go-version-file: ${{ github.workspace }}/go.mod
+
+      - uses: github/codeql-action/init@v4.37.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      - uses: github/codeql-action/analyze@v4.37.7
+        with:
+          category: "/language:${{matrix.language}}"

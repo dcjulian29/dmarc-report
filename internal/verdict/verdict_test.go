@@ -17,6 +17,7 @@ limitations under the License.
 package verdict
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -123,6 +124,55 @@ func TestSummarizeCombinesReportsAndIgnoresDuplicates(t *testing.T) {
 
 	if got[0].Messages != 2 || got[0].Policy != "reject" || len(got[0].Findings[0].Addresses) != 2 {
 		t.Errorf("got %+v", got[0])
+	}
+}
+
+// Anyone can mail in a report, so one that copies the ID of a real report
+// must not make the real one disappear.
+func TestForgedReportDoesNotHideRealOne(t *testing.T) {
+	genuine := report.Feedback{
+		Organization: "A", ID: "1", Policy: report.Policy{Domain: "example.com", Action: "reject"},
+		End: 100, Records: []report.Record{record("203.0.113.9", "fail", "fail", "none")},
+	}
+	forged := genuine
+	forged.End, forged.Records = 99, nil
+
+	if got := Summarize([]report.Feedback{forged, genuine}, config, nil); got[0].Messages != 1 {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestSubdomainPolicy(t *testing.T) {
+	spoof := record("203.0.113.9", "fail", "fail", "none")
+	spoof.HeaderFrom = "news.example.com"
+
+	got := Summarize([]report.Feedback{{
+		Policy:  report.Policy{Domain: "example.com", Action: "reject", Subdomains: "none"},
+		Records: []report.Record{spoof},
+	}}, config, nil)[0].Findings[0]
+
+	if !strings.Contains(got.Action, `"none"`) {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestManySourcesAreCutShort(t *testing.T) {
+	records := []report.Record{}
+	for i := range 20_000 {
+		records = append(records, record(fmt.Sprintf("10.0.%d.%d", i/256, i%256), "fail", "fail", "none"))
+	}
+
+	var out strings.Builder
+	if err := summarizeRecords("reject", config, nil, records...).Write(&out, false); err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(out.String(), "19950 more sources") || !strings.Contains(out.String(), "20000 things to check") {
+		t.Error("the output does not say what was left out")
+	}
+
+	if out.Len() > 50_000 {
+		t.Errorf("wrote %d bytes", out.Len())
 	}
 }
 

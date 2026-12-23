@@ -114,11 +114,11 @@ func judgeFailure(record report.Record, policy string, sender *Sender) judgment 
 		return judgment{level: Note, message: message}
 	}
 
-	action := "Your policy asked for this to be stopped, but the receiver chose not to. " +
+	action := "Your policy asks for this to be stopped, but it was not. " +
 		"If you recognize the source, fix its SPF or DKIM."
 	if strings.EqualFold(policy, "none") {
-		action = "Your policy (p=none) lets fakes through. Once all of your own mail passes, " +
-			"change it to quarantine or reject."
+		action = "Your policy for this address is \"none\", which lets fakes through. Once all of your own " +
+			"mail passes, change it to quarantine or reject."
 	}
 
 	return judgment{level: Check, message: message, action: action}

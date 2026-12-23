@@ -123,7 +123,9 @@ func readReports(paths []string) ([]report.Feedback, error) {
 	for _, file := range files {
 		feedback, err := report.Read(file)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, textformat.Warn(fmt.Sprintf("skipped %s: %v", filepath.Base(file), err)))
+			// The sender chose the file name, and the error can repeat it.
+			warning := fmt.Sprintf("skipped %s: %v", filepath.Base(file), err)
+			fmt.Fprintln(os.Stderr, textformat.Warn(report.Printable(warning)))
 
 			continue
 		}

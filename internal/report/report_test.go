@@ -22,6 +22,7 @@ import (
 	"compress/gzip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -106,6 +107,37 @@ func TestReadRejectsOtherFiles(t *testing.T) {
 				t.Error("expected an error")
 			}
 		})
+	}
+}
+
+func TestReadRejectsHostileReports(t *testing.T) {
+	var bomb bytes.Buffer
+
+	compressor := gzip.NewWriter(&bomb)
+	_, _ = compressor.Write([]byte(strings.Replace(sample, "<record>", strings.Repeat(" ", maxSize)+"<record>", 1)))
+	_ = compressor.Close()
+
+	for name, content := range map[string]string{
+		"gzip bomb":       bomb.String(),
+		"empty records":   strings.Replace(sample, "<record>", strings.Repeat("<record/>", maxElements)+"<record>", 1),
+		"negative count":  strings.Replace(sample, ">3<", ">-3<", 1),
+		"overflow count":  strings.Replace(sample, ">3<", ">9223372036854775807<", 1),
+		"invalid address": strings.Replace(sample, "192.0.2.1", "somewhere", 1),
+		"external entity": `<!DOCTYPE f [<!ENTITY x SYSTEM "file:///etc/passwd">]>` +
+			strings.Replace(sample[strings.Index(sample, "\n"):], "Receiver", "&x;", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Read(write(t, "file.xml", []byte(content))); err == nil {
+				t.Error("expected an error")
+			}
+		})
+	}
+}
+
+func TestPrintable(t *testing.T) {
+	// A color code, a line break, and a right-to-left override.
+	if got := Printable("a\x1b[31mb\nc\u202ed"); got != "a [31mb c d" {
+		t.Errorf("got %q", got)
 	}
 }
 

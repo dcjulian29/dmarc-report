@@ -19,6 +19,7 @@ package verdict
 import (
 	"cmp"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -31,6 +32,7 @@ type (
 	Summary struct {
 		Begin     time.Time
 		End       time.Time
+		index     map[[3]string]int
 		Domain    string
 		Policy    string
 		Receivers []string
@@ -41,6 +43,7 @@ type (
 	// Finding is a group of messages from the same source with the same
 	// explanation.
 	Finding struct {
+		seen      map[string]bool
 		Source    string
 		Message   string
 		Action    string
@@ -54,7 +57,7 @@ type (
 // name. A report that was saved twice is counted once.
 func Summarize(reports []report.Feedback, config Config, hosts map[string]string) []Summary {
 	summaries := map[string]*Summary{}
-	seen := map[[3]string]bool{}
+	seen := map[string][]report.Feedback{}
 
 	// Oldest first, so the policy left standing is the newest one.
 	reports = slices.SortedFunc(slices.Values(reports), func(a, b report.Feedback) int {
@@ -64,16 +67,22 @@ func Summarize(reports []report.Feedback, config Config, hosts map[string]string
 	for _, feedback := range reports {
 		domain := strings.ToLower(feedback.Policy.Domain)
 
-		key := [3]string{feedback.Organization, feedback.ID, domain}
-		if seen[key] {
+		// The whole content has to match, not just the ID. Anyone can mail
+		// in a report, and a fake one reusing an ID would hide the real one.
+		same := func(other report.Feedback) bool { return reflect.DeepEqual(feedback, other) }
+		if slices.ContainsFunc(seen[feedback.ID], same) {
 			continue
 		}
 
-		seen[key] = true
+		seen[feedback.ID] = append(seen[feedback.ID], feedback)
 
 		summary := summaries[domain]
 		if summary == nil {
-			summary = &Summary{Domain: domain, Begin: time.Unix(feedback.Begin, 0).UTC()}
+			summary = &Summary{
+				Domain: domain,
+				Begin:  time.Unix(feedback.Begin, 0).UTC(),
+				index:  map[[3]string]int{},
+			}
 			summaries[domain] = summary
 		}
 
@@ -110,7 +119,7 @@ func (s *Summary) add(feedback report.Feedback, config Config, hosts map[string]
 	for _, record := range feedback.Records {
 		host := hosts[record.SourceIP]
 		sender := config.find(record, host)
-		verdict := judge(record, s.Policy, sender, len(config.Senders) > 0)
+		policy := s.Policy
 
 		source := cmp.Or(host, record.SourceIP)
 		if sender != nil {
@@ -119,38 +128,40 @@ func (s *Summary) add(feedback report.Feedback, config Config, hosts map[string]
 
 		if !strings.EqualFold(record.HeaderFrom, s.Domain) && record.HeaderFrom != "" {
 			source += " as " + record.HeaderFrom
+			policy = cmp.Or(feedback.Policy.Subdomains, policy)
 		}
 
-		s.Messages += record.Count
+		verdict := judge(record, policy, sender, len(config.Senders) > 0)
+		count := int(record.Count)
+
+		s.Messages += count
 		s.merge(Finding{
-			Source:    source,
-			Message:   verdict.message,
-			Action:    verdict.action,
-			Level:     verdict.level,
-			Count:     record.Count,
-			Addresses: []string{record.SourceIP},
-		})
+			Source:  source,
+			Message: verdict.message,
+			Action:  verdict.action,
+			Level:   verdict.level,
+		}, count, record.SourceIP)
 	}
 }
 
-func (s *Summary) merge(finding Finding) {
-	for i := range s.Findings {
-		existing := &s.Findings[i]
+// merge uses maps rather than searching the findings, because a spoofing
+// run, or a crafted report, can have a very large number of sources.
+func (s *Summary) merge(finding Finding, count int, address string) {
+	key := [3]string{finding.Source, finding.Message, finding.Action}
 
-		sameText := existing.Message == finding.Message && existing.Action == finding.Action
-
-		if existing.Source != finding.Source || !sameText {
-			continue
-		}
-
-		existing.Count += finding.Count
-
-		if !slices.Contains(existing.Addresses, finding.Addresses[0]) {
-			existing.Addresses = append(existing.Addresses, finding.Addresses[0])
-		}
-
-		return
+	index, found := s.index[key]
+	if !found {
+		index = len(s.Findings)
+		s.index[key] = index
+		finding.seen = map[string]bool{}
+		s.Findings = append(s.Findings, finding)
 	}
 
-	s.Findings = append(s.Findings, finding)
+	existing := &s.Findings[index]
+	existing.Count += count
+
+	if !existing.seen[address] {
+		existing.seen[address] = true
+		existing.Addresses = append(existing.Addresses, address)
+	}
 }

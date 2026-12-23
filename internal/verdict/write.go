@@ -24,8 +24,11 @@ import (
 	"github.com/dcjulian29/go-toolbox/textformat"
 )
 
-// maxAddresses keeps a spoofing run from hundreds of addresses readable.
-const maxAddresses = 5
+// These keep a spoofing run from hundreds of addresses readable.
+const (
+	maxAddresses = 5
+	maxFindings  = 50
+)
 
 // Write prints the summary in plain English.
 func (s Summary) Write(out io.Writer, color bool) error {
@@ -37,7 +40,15 @@ func (s Summary) Write(out io.Writer, color bool) error {
 
 	checks := 0
 
-	for _, finding := range s.Findings {
+	for i, finding := range s.Findings {
+		if finding.Level == Check {
+			checks++
+		}
+
+		if i >= maxFindings {
+			continue
+		}
+
 		fmt.Fprintf(&text, "  %s  %d from %s: %s\n",
 			label(finding.Level, color), finding.Count, finding.Source, finding.Message)
 
@@ -48,10 +59,10 @@ func (s Summary) Write(out io.Writer, color bool) error {
 		if finding.Action != "" {
 			fmt.Fprintf(&text, "         > %s\n", finding.Action)
 		}
+	}
 
-		if finding.Level == Check {
-			checks++
-		}
+	if hidden := len(s.Findings) - maxFindings; hidden > 0 {
+		fmt.Fprintf(&text, "\n  Not shown: %s.\n", plural(hidden, "more source"))
 	}
 
 	if checks == 0 {

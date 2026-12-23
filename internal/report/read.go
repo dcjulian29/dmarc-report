@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -33,7 +34,7 @@ import (
 // maxSize caps both the file and its decompressed XML. Reports are
 // unsolicited attachments, so a small file that expands without limit
 // must not be able to exhaust memory.
-const maxSize = 64 << 20
+const maxSize = 16 << 20
 
 // Read parses the report in the named file. The format is detected from
 // the content, because some providers send a gzip file named .xml or .zip.
@@ -74,12 +75,18 @@ func parse(data []byte) (Feedback, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
 	decoder.CharsetReader = charsetReader
 
-	if err := xml.NewTokenDecoder(cleaner{decoder}).Decode(&parsed); err != nil {
+	if err := xml.NewTokenDecoder(&cleaner{source: decoder}).Decode(&parsed); err != nil {
 		return Feedback{}, fmt.Errorf("not a DMARC aggregate report: %w", err)
 	}
 
 	if parsed.Policy.Domain == "" {
 		return Feedback{}, errors.New("not a DMARC aggregate report: no domain in it")
+	}
+
+	for _, record := range parsed.Records {
+		if _, err := netip.ParseAddr(record.SourceIP); err != nil {
+			return Feedback{}, fmt.Errorf("damaged report: %q is not an IP address", record.SourceIP)
+		}
 	}
 
 	return parsed.Feedback, nil

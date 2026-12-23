@@ -51,7 +51,7 @@ func Find(paths []string) ([]string, error) {
 		}
 
 		for _, entry := range entries {
-			if !entry.IsDir() && isReportName(entry.Name()) {
+			if entry.Type().IsRegular() && isReportName(entry.Name()) {
 				files = append(files, filepath.Join(path, entry.Name()))
 			}
 		}

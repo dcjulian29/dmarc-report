@@ -28,10 +28,12 @@ type (
 		End          int64    `xml:"report_metadata>date_range>end"`
 	}
 
-	// Policy is the DMARC record the receiver found in DNS.
+	// Policy is the DMARC record the receiver found in DNS. Subdomains is
+	// the action for subdomains; when empty, Action covers them too.
 	Policy struct {
-		Domain string `xml:"domain"`
-		Action string `xml:"p"`
+		Domain     string `xml:"domain"`
+		Action     string `xml:"p"`
+		Subdomains string `xml:"sp"`
 	}
 
 	// Record is a group of messages from one address with the same results.
@@ -48,7 +50,7 @@ type (
 		Reasons     []Reason    `xml:"row>policy_evaluated>reason"`
 		DKIMChecks  []AuthCheck `xml:"auth_results>dkim"`
 		SPFChecks   []AuthCheck `xml:"auth_results>spf"`
-		Count       int         `xml:"row>count"`
+		Count       uint32      `xml:"row>count"`
 	}
 
 	// Reason explains why a receiver did not apply the published policy.
