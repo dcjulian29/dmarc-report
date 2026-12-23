@@ -1,0 +1,31 @@
+{
+  "cSpell.words": [
+    "bidichk",
+    "chocolateys",
+    "cyclop",
+    "dcjulian",
+    "dmarc",
+    "dupl",
+    "errorf",
+    "exptostd",
+    "Fprint",
+    "goarch",
+    "gochecknoglobals",
+    "gocyclo",
+    "goerr",
+    "golangci",
+    "gopkg",
+    "gosec",
+    "govet",
+    "iface",
+    "inconshreveable",
+    "ldflags",
+    "maintidx",
+    "nfpms",
+    "nlreturn",
+    "perfsprint",
+    "pflag",
+    "szostok",
+    "unconvert"
+  ]
+}
