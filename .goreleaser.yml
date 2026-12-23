@@ -1,0 +1,79 @@
+---
+version: 2
+before:
+  hooks:
+    - go mod tidy
+    - golangci-lint run
+    - go test ./...
+builds:
+  - env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - windows
+      - darwin
+    goarch:
+      - amd64
+    ldflags:
+      - -s -w
+      - -X go.szostok.io/version.version={{.Version}}
+      - -X go.szostok.io/version.buildDate={{.Date}}
+archives:
+  - files:
+      - LICENSE
+    builds_info:
+      group: root
+      owner: root
+      mode: 0755
+    name_template: "dcjulian29.apps.dmarc-report_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - formats: [ 'zip' ]
+        goos: windows
+nfpms:
+  - id: packages
+    package_name: dcjulian29.apps.dmarc-report
+    vendor: Julian Easterling
+    homepage: https://github.com/dcjulian29/dmarc-report/
+    maintainer: Julian Easterling
+    license: Apache 2.0
+    description: |-
+      dmarc-report is a CLI binary that reads DMARC report files and outputs understandable actions based on the contents.
+    formats:
+      - deb
+      - rpm
+    bindir: /usr/local/bin
+publishers:
+  - name: fury.io
+    ids:
+      - packages
+    dir: "{{ dir .ArtifactPath }}"
+    cmd: >-
+      curl -sSf
+      -F package=@{{ .ArtifactName }}
+      https://{{ .Env.FURY_TOKEN }}@push.fury.io/dcjulian29/
+    disable: "{{ if or .IsNightly .IsSnapshot }}true{{ end }}"
+chocolateys:
+  - name: dcjulian29.apps.dmarc-report
+    authors: Julian Easterling
+    project_url: https://github.com/dcjulian29/dmarc-report/
+    copyright: 2026 Julian Easterling
+    license_url: https://github.com/dcjulian29/dmarc-report/blob/main/LICENSE
+    require_license_acceptance: false
+    bug_tracker_url: https://github.com/dcjulian29/dmarc-report/issues
+    description: |
+      dmarc-report is a CLI binary that reads DMARC report files and outputs understandable actions based on the contents.
+    api_key: "{{ .Env.CHOCO_API_KEY}}"
+    source_repo: "https://www.myget.org/F/dcjulian29-chocolatey/"
+    skip_publish: false
+checksum:
+  name_template: 'checksums.txt'
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - '^Merge pull request'
+      - '^admin:'
+      - '^docs:'
+      - '^test:'
