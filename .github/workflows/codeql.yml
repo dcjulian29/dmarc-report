@@ -38,11 +38,11 @@ jobs:
           cache-dependency-path: ${{ github.workspace }}/go.sum
           go-version-file: ${{ github.workspace }}/go.mod
 
-      - uses: github/codeql-action/init@v4.37.7
+      - uses: github/codeql-action/init@v4.39.7
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
 
-      - uses: github/codeql-action/analyze@v4.37.7
+      - uses: github/codeql-action/analyze@v4.39.7
         with:
           category: "/language:${{matrix.language}}"
