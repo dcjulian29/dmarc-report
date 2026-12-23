@@ -66,7 +66,7 @@ func (s Summary) Write(out io.Writer, color bool) error {
 	}
 
 	if checks == 0 {
-		text.WriteString("\nNothing to do.\n")
+		fmt.Fprint(&text, "\nNothing to do.\n")
 	} else {
 		fmt.Fprintf(&text, "\n%s to check.\n", plural(checks, "thing"))
 	}
