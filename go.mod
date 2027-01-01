@@ -3,7 +3,7 @@ module github.com/dcjulian29/dmarc-report
 go 1.27.5
 
 require (
-	github.com/dcjulian29/go-toolbox v0.36.0
+	github.com/dcjulian29/go-toolbox v0.37.0
 	github.com/spf13/cobra v1.10.2
 	go.szostok.io/version v1.2.0
 )
